@@ -53,9 +53,11 @@ for _ in $(seq 1 60); do
 done
 
 # Reuse a backend that is already up rather than failing on the bound port.
+STARTED_BACKEND=false
 if curl -fsS -o /dev/null --max-time 2 "$BACKEND_URL/accounts" 2>/dev/null; then
   echo "==> backend already running, reusing it"
 else
+  STARTED_BACKEND=true
   echo "==> starting the backend"
   ( cd backend && exec dart run bin/server.dart ) > backend.log 2>&1 &
   echo $! > .demo-backend.pid
@@ -68,8 +70,10 @@ else
   done
 fi
 
+# Only ever stop a backend this invocation started. A second run that reused
+# an existing one must not kill it on the way out.
 stop_backend() {
-  if [ -f .demo-backend.pid ]; then
+  if [ "$STARTED_BACKEND" = true ] && [ -f .demo-backend.pid ]; then
     kill "$(cat .demo-backend.pid)" 2>/dev/null || true
     rm -f .demo-backend.pid
   fi
@@ -94,12 +98,29 @@ cat <<EOF
 EOF
 
 if [ "$RUN_APP" = true ]; then
-  echo "==> running the Flutter app (Ctrl-C to quit)"
-  cd app
-  if [ -f newrelic-tokens.json ]; then
-    exec flutter run --dart-define-from-file=newrelic-tokens.json
+  # Prefer a booted simulator. Never auto-pick a device: a physical phone may
+  # be attached, and `flutter run` with several devices would prompt — or
+  # worse, install on hardware nobody asked about. With no simulator booted we
+  # fall through to Flutter's own picker so the choice stays with the user.
+  DEVICE="${DEVICE:-}"
+  if [ -z "$DEVICE" ] && command -v xcrun >/dev/null 2>&1; then
+    DEVICE=$(xcrun simctl list devices booted 2>/dev/null \
+      | sed -n 's/.*(\([0-9A-F-]\{36\}\)) (Booted).*/\1/p' | head -1)
+  fi
+
+  if [ -n "$DEVICE" ]; then
+    echo "==> running the Flutter app on $DEVICE (Ctrl-C to quit)"
   else
-    exec flutter run
+    echo "==> no booted simulator; Flutter will ask which device to use"
+  fi
+
+  cd app
+  TOKENS=()
+  [ -f newrelic-tokens.json ] && TOKENS=(--dart-define-from-file=newrelic-tokens.json)
+  if [ -n "$DEVICE" ]; then
+    exec flutter run -d "$DEVICE" "${TOKENS[@]}"
+  else
+    exec flutter run "${TOKENS[@]}"
   fi
 else
   echo "==> following the backend (Ctrl-C to stop it; Docker keeps running)"
