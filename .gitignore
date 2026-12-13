@@ -36,3 +36,7 @@ app/android/app/release/
 **/xcuserdata/
 **/*.xcuserstate
 .DS_Store
+
+# demo.sh runtime files
+.demo-backend.pid
+backend.log

@@ -24,4 +24,4 @@ for i in $(seq 1 "$N"); do
   printf '.'
 done
 echo
-echo "done — open http://localhost:3000"
+echo "done — traces at http://localhost:3200, metrics at http://localhost:9090"
