@@ -12,6 +12,8 @@ import 'dart:convert';
 import 'package:dartastic_opentelemetry/dartastic_opentelemetry.dart';
 import 'package:http/http.dart' as http;
 
+import 'export_health.dart';
+
 /// The Collector, not a vendor. Swapping backends never touches this app.
 const collectorEndpoint = String.fromEnvironment(
   'OTEL_COLLECTOR',
@@ -45,8 +47,12 @@ Future<void> initTelemetry() async {
     enableMetrics: false,
     enableLogs: false,
     spanProcessor: BatchSpanProcessor(
-      OtlpHttpSpanExporter(
-        OtlpHttpExporterConfig(endpoint: collectorEndpoint),
+      // Wrapped so the screen can show whether spans are actually leaving
+      // the device. See export_health.dart for why that matters.
+      CountingSpanExporter(
+        OtlpHttpSpanExporter(
+          OtlpHttpExporterConfig(endpoint: collectorEndpoint),
+        ),
       ),
     ),
   );

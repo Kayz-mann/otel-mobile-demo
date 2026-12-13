@@ -285,6 +285,34 @@ id("com.newrelic.agent.android") version "7.8.2" apply false
 id("com.newrelic.agent.android")
 ```
 
+## Knowing when the client goes dark
+
+A broken exporter and an idle app look identical from the outside: no spans
+arrive either way. The server keeps reporting, dashboards stay green, and
+nothing says the phone has stopped talking.
+
+The app counts what actually leaves the device and shows it under the
+buttons:
+
+- `No spans exported yet` — nothing has run
+- `41 spans exported` — the pipeline is working
+- `38 spans dropped - 1 exported` — plus the error, when export is failing
+
+To see the failing state, stop the Collector and run a journey:
+
+```bash
+docker stop acme-otel-collector
+```
+
+The journey still completes and the UI still says it signed in, because the
+app's own requests are unaffected. Only the indicator shows that the
+telemetry went nowhere. Start it again with `docker start
+acme-otel-collector` and the next batch exports normally.
+
+This is `CountingSpanExporter` in `app/lib/export_health.dart`, a wrapper
+around the real OTLP exporter. It rethrows, so the SDK's retry and drop
+behaviour is unchanged - it observes, it does not intervene.
+
 ## Data protection
 
 The demo implements the two-layer redaction from the paper, because it is the

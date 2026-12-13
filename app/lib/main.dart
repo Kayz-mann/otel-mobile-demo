@@ -14,6 +14,7 @@ import 'package:newrelic_mobile/config.dart';
 import 'package:newrelic_mobile/newrelic_mobile.dart';
 import 'package:newrelic_mobile/newrelic_navigation_observer.dart';
 
+import 'export_health.dart';
 import 'telemetry.dart';
 
 // ---------------------------------------------------------------------------
@@ -353,6 +354,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ],
                 const SizedBox(height: 24),
+                const ExportHealthBar(),
+                const SizedBox(height: 12),
                 Text(
                   'Each tap emits a trace: phone → backend → vendor.\n'
                   'Query Tempo at localhost:3200 to see it.',
@@ -365,6 +368,93 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+/// Shows whether spans are actually reaching the Collector.
+///
+/// An app with a broken exporter behaves exactly like an idle one — the
+/// screen responds, requests succeed, and no telemetry arrives. This makes
+/// the difference visible on the device instead of only in the backend.
+class ExportHealthBar extends StatelessWidget {
+  /// Creates the indicator.
+  const ExportHealthBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final health = ExportHealth.instance;
+    final theme = Theme.of(context);
+
+    return ValueListenableBuilder<int>(
+      valueListenable: health.failed,
+      builder: (context, failed, _) {
+        return ValueListenableBuilder<int>(
+          valueListenable: health.exported,
+          builder: (context, exported, _) {
+            final broken = failed > 0;
+            final colour =
+                broken ? const Color(0xFFB4443C) : const Color(0xFF0B6E6B);
+            String unit(int n) => n == 1 ? 'span' : 'spans';
+            final label = broken
+                ? '$failed ${unit(failed)} dropped · $exported exported'
+                : exported == 0
+                    ? 'No spans exported yet'
+                    : '$exported ${unit(exported)} exported';
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      broken
+                          ? Icons.error_outline
+                          : exported == 0
+                              ? Icons.remove_circle_outline
+                              : Icons.check_circle_outline,
+                      size: 15,
+                      color: exported == 0 && !broken
+                          ? Colors.black26
+                          : colour,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      label,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: exported == 0 && !broken
+                            ? Colors.black38
+                            : colour,
+                        fontWeight:
+                            broken ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+                if (broken)
+                  ValueListenableBuilder<String?>(
+                    valueListenable: health.lastError,
+                    builder: (context, error, _) => error == null
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              error,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodySmall
+                                  ?.copyWith(color: Colors.black38),
+                            ),
+                          ),
+                  ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 }
