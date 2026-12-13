@@ -1,10 +1,17 @@
-# acme OpenTelemetry demo
+# otel-mobile-demo
 
-A working, end-to-end observability sample: a Flutter client and a Dart backend,
-both instrumented with OpenTelemetry, with traces in Tempo and RED metrics in
-Prometheus, and New Relic as an optional extra destination. It exists to
-demonstrate — on real data, not slides — what section 4 of the observability
-paper describes: a login journey whose time is spent somewhere nobody expected.
+End-to-end OpenTelemetry tracing across a mobile app and its backend: a Flutter
+client and a Dart server, joined into a single trace, with traces in Tempo, RED
+metrics in Prometheus, and New Relic as an optional extra destination.
+
+It exists to show something server-side monitoring cannot: **a login that the
+backend reports as 1.64 s but the customer experiences as 2.00 s.** The missing
+360 ms is real, reproducible here, and invisible to every server metric — it is
+the render and the follow-up call that happen after the server considers itself
+done.
+
+The services are named `acme-*` throughout. That is a fictional company, not a
+real one.
 
 ```
   Flutter app                Dart backend              Collector            Backends
@@ -19,6 +26,14 @@ paper describes: a login journey whose time is spent somewhere nobody expected.
 
 The `traceparent` header is the whole trick: the client injects it, the server
 extracts it, and the two halves become **one trace**.
+
+| Exporting normally | Export failing |
+| --- | --- |
+| ![The app with telemetry flowing](docs/app-exporting.png) | ![The app with the Collector stopped](docs/app-export-failing.png) |
+
+The right-hand shot is the point of `export_health.dart`: the journey completed
+in 1987 ms and the user is signed in, while 38 spans went nowhere. Without that
+red line the two screens are indistinguishable.
 
 ## Requirements
 
@@ -66,7 +81,7 @@ ready-made TraceQL call.
 
 ## The demo, in six steps
 
-Walk these in order; each one answers a question the paper raises. The PromQL
+Walk these in order; each builds on the one before. The PromQL
 below is what the dashboard panels used to run — paste it into
 <http://localhost:9090/graph>.
 
@@ -315,7 +330,7 @@ behaviour is unchanged - it observes, it does not intervene.
 
 ## Data protection
 
-The demo implements the two-layer redaction from the paper, because it is the
+The demo implements two-layer redaction, because it is the
 first thing Compliance asks about.
 
 - **In the app and backend** — `safeAttributes()` in
