@@ -1,0 +1,82 @@
+# OpenTelemetry Collector — the single place where sampling, redaction and
+# routing are configured. Nothing here requires an app release to change.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+        cors:
+          allowed_origins: ["*"]
+          allowed_headers: ["*"]
+
+processors:
+  batch:
+    timeout: 1s
+    send_batch_size: 512
+
+  # Second line of defence on sensitive data. Even if an app build puts one of
+  # these on a span, it is deleted here before the data reaches any backend.
+  attributes/redact:
+    actions:
+      - { key: otp,            action: delete }
+      - { key: pin,            action: delete }
+      - { key: password,       action: delete }
+      - { key: token,          action: delete }
+      - { key: bvn,            action: delete }
+      - { key: account_number, action: delete }
+      - { key: card_number,    action: delete }
+      - { key: cvv,            action: delete }
+      - { key: phone_number,   action: delete }
+      - { key: email,          action: delete }
+
+  resource:
+    attributes:
+      - { key: deployment.environment, value: demo, action: upsert }
+
+connectors:
+  # Turns spans into RED metrics (Rate, Errors, Duration) with no extra code
+  # in the app. This is what powers "which endpoint is worst" dashboards.
+  span_metrics:
+    namespace: acme
+    histogram:
+      explicit:
+        # Fine enough around 1-3s that login quantiles are real readings
+        # rather than interpolation across a 2s-wide bucket.
+        buckets: [10ms, 25ms, 50ms, 100ms, 150ms, 200ms, 300ms, 400ms,
+                  500ms, 750ms, 1s, 1250ms, 1500ms, 1750ms, 2s, 2500ms,
+                  3s, 4s, 5s, 7500ms, 10s]
+    dimensions:
+      - name: http.route
+      - name: http.response.status_code
+      - name: acme.journey
+      - name: client.kind
+    exemplars:
+      enabled: true
+    metrics_flush_interval: 5s
+
+exporters:
+  otlp_grpc/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    enable_open_metrics: true
+  debug:
+    verbosity: basic
+
+service:
+  telemetry:
+    logs:
+      level: info
+  pipelines:
+    traces:
+      receivers:  [otlp]
+      processors: [attributes/redact, resource, batch]
+      exporters:  [otlp_grpc/tempo, span_metrics, debug]
+    metrics:
+      receivers:  [otlp, span_metrics]
+      processors: [batch]
+      exporters:  [prometheus]

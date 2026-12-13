@@ -1,0 +1,14 @@
+# Overlay that also ships telemetry to New Relic.
+# Credentials come from .env, which is gitignored.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.newrelic.yml up -d
+services:
+  otel-collector:
+    command:
+      - --config=/etc/otelcol/config.yaml
+      - --config=/etc/otelcol/newrelic.yaml
+    volumes:
+      - ./collector/newrelic.yaml:/etc/otelcol/newrelic.yaml:ro
+    environment:
+      NEW_RELIC_OTLP_ENDPOINT: ${NEW_RELIC_OTLP_ENDPOINT:?missing — copy .env.example to .env and fill it in}
+      NEW_RELIC_LICENSE_KEY: ${NEW_RELIC_LICENSE_KEY:?missing — must be an INGEST key, not a NRAK- user key}

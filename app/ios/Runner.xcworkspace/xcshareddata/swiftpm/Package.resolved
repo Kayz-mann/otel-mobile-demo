@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "newrelic-ios-agent-spm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/newrelic/newrelic-ios-agent-spm",
+      "state" : {
+        "revision" : "5ef60b6e80d4e03024337c97e1ba466bcbd228d4",
+        "version" : "7.7.11"
+      }
+    }
+  ],
+  "version" : 2
+}

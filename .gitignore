@@ -1,0 +1,38 @@
+# ---------------------------------------------------------------------------
+# Secrets. Never commit these.
+# ---------------------------------------------------------------------------
+.env
+app/newrelic-tokens.json
+
+# ---------------------------------------------------------------------------
+# Machine-specific: these embed absolute paths from the machine that built them.
+# ---------------------------------------------------------------------------
+app/android/local.properties
+app/ios/Flutter/Generated.xcconfig
+app/ios/Flutter/flutter_export_environment.sh
+app/ios/Flutter/ephemeral/
+app/macos/Flutter/Flutter-Generated.xcconfig
+app/macos/Flutter/ephemeral/
+app/.flutter-plugins
+app/.flutter-plugins-list
+
+# ---------------------------------------------------------------------------
+# Build output and tool caches
+# ---------------------------------------------------------------------------
+.dart_tool/
+build/
+*.log
+app/ios/Pods/
+app/ios/.symlinks/
+app/android/.gradle/
+app/android/app/debug/
+app/android/app/profile/
+app/android/app/release/
+
+# ---------------------------------------------------------------------------
+# Editor and OS
+# ---------------------------------------------------------------------------
+.idea/
+**/xcuserdata/
+**/*.xcuserstate
+.DS_Store

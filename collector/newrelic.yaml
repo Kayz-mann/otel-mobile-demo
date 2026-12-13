@@ -1,0 +1,52 @@
+# New Relic overlay — merged on top of config.yaml, never used alone.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.newrelic.yml up -d
+#
+# Same idea as cloud.yaml: this file holds ONLY what New Relic adds. The
+# redaction rules, the span buckets and the spanmetrics dimensions stay
+# defined once in config.yaml and apply to every destination.
+#
+# Nothing in the app or the backend changes. They still export OTLP to the
+# Collector on localhost:4318; the Collector decides where it goes. That is
+# the vendor-neutrality argument working in practice rather than on a slide.
+
+processors:
+  # New Relic's metric model is delta-based. The spanmetrics connector emits
+  # cumulative sums, which is what the local Prometheus exporter needs, so the
+  # conversion happens on the New Relic branch only and leaves the local
+  # dashboard untouched.
+  cumulative_to_delta: {}
+
+exporters:
+  otlp_http/newrelic:
+    # Base URL only. The exporter appends /v1/traces and /v1/metrics.
+    #   US  https://otlp.nr-data.net
+    #   EU  https://otlp.eu01.nr-data.net
+    endpoint: ${env:NEW_RELIC_OTLP_ENDPOINT}
+    headers:
+      # Must be an INGEST (license) key. A user key, the NRAK- kind used for
+      # NerdGraph, is rejected here.
+      api-key: ${env:NEW_RELIC_LICENSE_KEY}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 2s
+      max_elapsed_time: 120s
+    sending_queue:
+      enabled: true
+      queue_size: 2000
+
+service:
+  pipelines:
+    # Traces fan out: local Tempo, the metrics connector, and New Relic.
+    traces:
+      exporters: [otlp_grpc/tempo, span_metrics, debug, otlp_http/newrelic]
+    # The local metrics pipeline is left exactly as it was, so Prometheus
+    # keeps being scrapeable while New Relic fills up.
+    metrics:
+      exporters: [prometheus]
+    # A second metrics pipeline, so cumulativetodelta applies to New Relic
+    # only. A processor cannot be scoped to one exporter inside a pipeline.
+    metrics/newrelic:
+      receivers:  [otlp, span_metrics]
+      processors: [cumulative_to_delta, batch]
+      exporters:  [otlp_http/newrelic]
