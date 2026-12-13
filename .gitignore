@@ -40,3 +40,4 @@ app/android/app/release/
 # demo.sh runtime files
 .demo-backend.pid
 backend.log
+.demo-app.pid

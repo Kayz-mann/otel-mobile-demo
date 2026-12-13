@@ -49,7 +49,8 @@ One command brings up the stack, starts the backend, and sends traffic:
 ```
 
 Then `./demo.sh --app` to run the Flutter app too, `./demo.sh 200` to send more
-traffic, and `./demo.sh --down` to stop everything. It is safe to re-run: an
+traffic, and `./demo.sh --down` to stop everything — stack, backend and app,
+including the VM and development services `flutter run` leaves behind. It is safe to re-run: an
 already-running backend is reused rather than fought over, and New Relic export
 turns itself on only when `.env` holds a licence key.
 

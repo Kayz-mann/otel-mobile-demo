@@ -17,13 +17,41 @@ BACKEND_URL=http://localhost:8080
 REQUESTS=50
 RUN_APP=false
 
+# Killing `flutter run` leaves its children orphaned: the wrapper spawns a
+# VM service and a development service that outlive it. Walk the tree and
+# kill leaves first, while the parent links still exist.
+kill_tree() {
+  local pid=$1 child
+  for child in $(pgrep -P "$pid" 2>/dev/null); do
+    kill_tree "$child"
+  done
+  kill "$pid" 2>/dev/null || true
+}
+
 for arg in "$@"; do
   case "$arg" in
     --down)
       echo "==> stopping"
-      # The backend is ours only if the pidfile is live; never kill a stray :8080.
-      [ -f .demo-backend.pid ] && kill "$(cat .demo-backend.pid)" 2>/dev/null || true
-      rm -f .demo-backend.pid
+      # Both pidfiles are only trusted when the pid is still alive and still
+      # looks like the process we started. A reused pid must not be killed.
+      if [ -f .demo-app.pid ]; then
+        app_pid=$(cat .demo-app.pid)
+        if kill -0 "$app_pid" 2>/dev/null &&
+           ps -p "$app_pid" -o command= 2>/dev/null | grep -q flutter; then
+          kill_tree "$app_pid"
+          echo "    stopped the Flutter app (pid $app_pid)"
+        fi
+        rm -f .demo-app.pid
+      fi
+      if [ -f .demo-backend.pid ]; then
+        be_pid=$(cat .demo-backend.pid)
+        if kill -0 "$be_pid" 2>/dev/null &&
+           ps -p "$be_pid" -o command= 2>/dev/null | grep -q 'bin/server.dart'; then
+          kill_tree "$be_pid"
+          echo "    stopped the backend (pid $be_pid)"
+        fi
+        rm -f .demo-backend.pid
+      fi
       docker compose down
       exit 0 ;;
     --app)  RUN_APP=true ;;
@@ -117,6 +145,9 @@ if [ "$RUN_APP" = true ]; then
   cd app
   TOKENS=()
   [ -f newrelic-tokens.json ] && TOKENS=(--dart-define-from-file=newrelic-tokens.json)
+  # exec replaces this shell, keeping the pid, so $$ is about to be the
+  # flutter process. Recorded here so --down can stop this app and no other.
+  echo $$ > ../.demo-app.pid
   if [ -n "$DEVICE" ]; then
     exec flutter run -d "$DEVICE" "${TOKENS[@]}"
   else
